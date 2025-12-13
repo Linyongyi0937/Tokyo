@@ -2,551 +2,529 @@
 <html lang="zh-TW" class="dark">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Tokyo Trip v26 - Stable & Features</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#141218">
+    <title>Travel Planner | 旅遊規劃</title>
     
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0" />
-    
-    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
-
     <script>
         tailwind.config = {
             darkMode: 'class',
             theme: {
                 extend: {
                     colors: {
-                        m3: {
-                            surface: '#141218',
-                            'surface-container': '#1D1B20',
-                            'surface-container-high': '#2B2930',
-                            'on-surface': '#E6E1E5',
-                            'on-surface-variant': '#CAC4D0',
-                            primary: '#00F2FF',
-                            secondary: '#FFB7C5',
-                            tertiary: '#D0BCFF',
-                            weather: '#FFD700'
-                        }
+                        m3: { base: '#141218', surface: '#1D1B20', surface2: '#2B2930', primary: '#D0BCFF', onPrimary: '#381E72', secondary: '#CCC2DC', tertiary: '#EFB8C8' }
                     },
-                    fontFamily: {
-                        jp: ['"Noto Sans JP"', 'sans-serif'],
-                        roboto: ['Roboto', 'sans-serif'],
-                        mono: ['"JetBrains Mono"', 'monospace'],
-                    },
-                    boxShadow: {
-                        'neon': '0 0 12px rgba(0, 242, 255, 0.4)',
-                    },
-                    screens: { 'xs': '380px' }
+                    fontFamily: { sans: ['Noto Sans TC', 'Roboto', 'sans-serif'] }
                 }
             }
         }
     </script>
-    <style type="text/tailwindcss">
-        @layer utilities {
-            .material-symbols-rounded { font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
-            .no-scrollbar::-webkit-scrollbar { display: none; }
-            .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-        }
-        body {
-            @apply bg-m3-surface text-m3-on-surface font-jp min-h-screen;
-            background-image: radial-gradient(circle at 10% 10%, rgba(0, 242, 255, 0.04), transparent 40%), radial-gradient(circle at 90% 90%, rgba(255, 183, 197, 0.04), transparent 40%);
-            background-attachment: fixed;
-        }
-        .title-input { background: transparent; border: none; outline: none; width: 100%; color: inherit; padding: 0; margin: 0; }
-        .title-input:focus { border-bottom: 1px solid var(--m3-primary); }
-        .draggable-source { opacity: 0.5; border: 1px dashed var(--m3-primary); }
-        .item-dragging { opacity: 0.5; border: 1px dashed var(--m3-primary); transform: scale(0.98); }
-        .cursor-grab { cursor: grab; }
-        .cursor-grabbing { cursor: grabbing; }
-        #hidden-export-container { position: fixed; top: 0; left: -9999px; width: 800px; background-color: #141218; color: #E6E1E5; padding: 60px; font-family: 'Noto Sans JP', sans-serif; z-index: -1; }
-        [v-cloak] { display: none !important; }
+    
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+
+    <style>
+        body { font-family: 'Noto Sans TC', sans-serif; -webkit-tap-highlight-color: transparent; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .sortable-ghost { opacity: 0.4; background: #2B2930; }
+        .fab-btn { z-index: 40; } 
+        /* Category Radio Styles */
+        .cat-radio:checked + label { background-color: #D0BCFF; color: #381E72; border-color: #D0BCFF; }
+        .cat-radio:checked + label .material-symbols-outlined { font-variation-settings: 'FILL' 1; }
     </style>
 </head>
-<body class="flex justify-center p-3 md:p-6 pb-28">
+<body class="bg-white dark:bg-m3-base text-gray-900 dark:text-gray-200 transition-colors duration-300 flex h-[100dvh] overflow-hidden">
 
-<div id="app" class="w-full max-w-4xl relative" v-cloak>
-
-    <header class="mb-6 pt-2 flex flex-col md:flex-row justify-between items-start md:items-end gap-4 md:gap-8">
-        <div class="flex-1 w-full">
-            <div class="flex flex-wrap items-center gap-3 mb-2">
-                <span class="text-m3-primary text-xs tracking-[0.2em] font-bold">TRAVEL LOG</span>
-                
-                <div class="flex items-center gap-1 bg-white/5 px-2 py-1 rounded-lg border border-white/10 group hover:border-m3-primary/50 transition-colors">
-                    <span class="material-symbols-rounded text-xs text-m3-on-surface-variant">calendar_month</span>
-                    <input type="date" v-model="tripStartDate" @change="recalculateDates" class="bg-transparent text-[10px] font-mono text-m3-on-surface-variant outline-none cursor-pointer uppercase">
-                </div>
-
-                <button @click="openFlightModal" class="flex items-center gap-1 bg-white/5 px-2 py-1 rounded-lg border border-white/10 hover:border-m3-primary/50 hover:text-m3-primary transition-colors text-[10px] text-m3-on-surface-variant">
-                    <span class="material-symbols-rounded text-sm">flight</span> 航班
-                </button>
-
-                <div class="flex items-center gap-1 ml-auto md:ml-2">
-                    <button @click="backupData" class="p-1.5 rounded bg-white/5 hover:bg-m3-primary/20 text-m3-on-surface-variant hover:text-m3-primary transition-colors" title="備份"><span class="material-symbols-rounded text-base">download</span></button>
-                    <label class="p-1.5 rounded bg-white/5 hover:bg-m3-primary/20 text-m3-on-surface-variant hover:text-m3-primary transition-colors cursor-pointer" title="還原"><span class="material-symbols-rounded text-base">upload</span><input type="file" @change="restoreData" accept=".json" class="hidden"></label>
-                </div>
-
-                <div v-if="globalWeather" class="flex items-center gap-1 bg-white/5 px-2 py-1 rounded-full text-[10px] text-m3-on-surface-variant border border-white/10 ml-2">
-                    <span class="material-symbols-rounded text-xs text-m3-weather">{{ getWeatherIcon(globalWeather.weathercode) }}</span>
-                    <span class="font-roboto">{{ globalWeather.temperature }}°C</span>
-                </div>
-            </div>
-            
-            <div class="flex items-center justify-between md:justify-start gap-4">
-                <input v-model="tripTitle" type="text" class="title-input text-3xl md:text-5xl font-light tracking-tight placeholder-white/30 w-full" placeholder="輸入旅程名稱...">
-            </div>
-        </div>
-        
-        <div @click="showExpenseList = !showExpenseList" class="cursor-pointer group w-full md:w-auto min-w-[200px] bg-gradient-to-br from-m3-surface-container to-m3-surface-container-high border border-white/10 rounded-2xl p-4 flex items-center justify-between gap-4 shadow-lg hover:border-m3-secondary/50 transition-all active:scale-95">
-            <div>
-                <div class="text-[10px] text-m3-on-surface-variant uppercase tracking-wider mb-1 group-hover:text-m3-secondary transition-colors">Total Cost</div>
-                <div class="flex items-baseline gap-2">
-                    <span class="text-2xl font-roboto font-bold text-m3-secondary">NT$ {{ formatNumber(totalCostTWD) }}</span>
-                </div>
-            </div>
-            <div class="text-right border-l border-white/10 pl-4">
-                <div class="text-[10px] text-m3-on-surface-variant">Rate 1:{{ exchangeRate }}</div>
-                <div class="text-xs text-white/50 mt-1 group-hover:text-white transition-colors">{{ showExpenseList ? '收起' : '明細' }}</div>
-            </div>
-        </div>
-    </header>
-
-    <div v-if="hasFlightInfo" class="mb-8 grid grid-cols-1 md:grid-cols-2 gap-3 animate-fade-in">
-        <div v-if="flights.outbound.date" class="bg-m3-surface-container border border-white/5 rounded-xl p-4 flex items-center justify-between relative overflow-hidden group">
-            <div class="absolute top-0 right-0 p-2 opacity-10 group-hover:opacity-20 transition-opacity"><span class="material-symbols-rounded text-6xl">flight_takeoff</span></div>
-            <div>
-                <div class="text-[10px] text-m3-primary font-bold tracking-widest uppercase mb-1">Outbound</div>
-                <div class="text-xl font-bold flex items-center gap-2"><span class="font-mono">{{ flights.outbound.flight }}</span><span class="text-sm font-normal opacity-70">{{ flights.outbound.terminal }}</span></div>
-                <div class="text-sm text-m3-on-surface-variant mt-1 flex items-center gap-2">
-                    {{ flights.outbound.date }} 
-                    <span class="px-2 bg-white/5 rounded">{{ flights.outbound.time }}</span> 
-                    <span v-if="flights.outbound.landingTime" class="text-m3-primary">➔ {{ flights.outbound.landingTime }}</span>
-                </div>
-            </div>
-        </div>
-        <div v-if="flights.inbound.date" class="bg-m3-surface-container border border-white/5 rounded-xl p-4 flex items-center justify-between relative overflow-hidden group">
-            <div class="absolute top-0 right-0 p-2 opacity-10 group-hover:opacity-20 transition-opacity"><span class="material-symbols-rounded text-6xl">flight_land</span></div>
-            <div>
-                <div class="text-[10px] text-m3-secondary font-bold tracking-widest uppercase mb-1">Inbound</div>
-                <div class="text-xl font-bold flex items-center gap-2"><span class="font-mono">{{ flights.inbound.flight }}</span><span class="text-sm font-normal opacity-70">{{ flights.inbound.terminal }}</span></div>
-                <div class="text-sm text-m3-on-surface-variant mt-1 flex items-center gap-2">
-                    {{ flights.inbound.date }} 
-                    <span class="px-2 bg-white/5 rounded">{{ flights.inbound.time }}</span>
-                    <span v-if="flights.inbound.landingTime" class="text-m3-secondary">➔ {{ flights.inbound.landingTime }}</span>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div v-if="showExpenseList" class="mb-6 bg-m3-surface-container rounded-2xl p-4 border border-m3-secondary/20 animate-fade-in-up">
-        <div class="flex justify-between items-center mb-4 border-b border-white/10 pb-2">
-            <h3 class="text-xs text-m3-secondary font-bold tracking-widest uppercase">Expenses by Date</h3>
-            <span class="text-xs bg-m3-secondary/20 text-m3-secondary px-2 py-0.5 rounded-full">Total: NT$ {{ formatNumber(totalCostTWD) }}</span>
-        </div>
-        <div class="max-h-80 overflow-y-auto no-scrollbar space-y-5">
-            <div v-if="expensesByDay.length === 0" class="text-center text-sm text-white/30 py-4">尚無消費紀錄</div>
-            <div v-for="group in expensesByDay" :key="group.day.id" class="animate-fade-in">
-                <div class="flex justify-between items-end mb-2 px-1">
-                    <div class="text-sm font-bold text-m3-on-surface-variant flex items-center gap-2"><span class="text-m3-primary">{{ group.day.dayLabel }}</span><span class="text-[10px] opacity-60 font-normal font-roboto border border-white/10 px-1.5 rounded">{{ formatDateShort(group.day.date) }} {{ getWeekday(group.day.date) }}</span></div>
-                    <div class="text-[10px] text-m3-on-surface-variant/70">小計: NT$ {{ formatNumber(group.subtotal) }}</div>
-                </div>
-                <div class="space-y-2">
-                    <div v-for="ex in group.expenses" :key="ex.id" @click="openEditExpense(ex)" class="flex justify-between items-center text-sm bg-black/20 p-3 rounded-lg border-l-2 hover:bg-black/30 transition-colors cursor-pointer group/item" :class="getCategoryColor(ex.category)">
-                        <div class="flex items-center gap-3 overflow-hidden"><div class="text-white/20 group-hover/item:text-m3-secondary transition-colors"><span class="material-symbols-rounded text-base">edit</span></div><div class="truncate"><div class="font-medium truncate">{{ ex.title }}</div><div class="text-[10px] text-white/50 bg-white/10 px-1.5 rounded inline-block mt-0.5">{{ ex.category }}</div></div></div>
-                        <div class="flex items-center gap-3"><div class="text-right shrink-0"><div class="font-roboto text-white">{{ ex.currency === 'JPY' ? '¥' : 'NT$' }} {{ formatNumber(ex.amount) }}</div></div><button @click.stop="deleteExpense(ex.id)" class="text-white/20 hover:text-red-400 p-1"><span class="material-symbols-rounded text-base">delete</span></button></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="sticky top-2 z-40 bg-m3-surface/90 backdrop-blur-xl border border-white/5 rounded-full p-1.5 flex items-center gap-2 shadow-xl mb-6 md:mb-8">
-        <div class="flex overflow-x-auto no-scrollbar gap-1 flex-1 mask-linear-fade items-center" @dragover.prevent @drop.prevent>
-            <button v-for="(day, index) in travelData" :key="day.id" :draggable="true" @dragstart="onDragStartItem($event, index)" @drop="onDropItem($event, index)" @dragover.prevent @click="currentDayId = day.id" @dblclick="confirmDeleteDay(day.id)" :class="['px-3 md:px-5 py-2 md:py-2.5 rounded-full whitespace-nowrap transition-all text-xs md:text-sm font-medium flex items-center gap-2 cursor-grab active:cursor-grabbing', currentDayId === day.id ? 'bg-m3-primary text-black shadow-neon' : 'hover:bg-white/5 text-m3-on-surface-variant']">
-                <span class="font-bold">{{ day.dayLabel }}</span>
-                <span class="text-[10px] opacity-70 font-roboto tracking-tight">{{ formatDateShort(day.date) }}</span>
+    <aside class="w-72 bg-gray-50 dark:bg-m3-surface border-r border-gray-200 dark:border-gray-800 flex flex-col hidden md:flex z-50">
+        <div class="p-6 pt-10 border-b dark:border-gray-800 flex items-center justify-between">
+            <h1 class="text-xl font-bold tracking-widest text-m3-primary">TRAVEL PLANNER</h1>
+            <button onclick="toggleTheme()" class="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700">
+                <span class="material-symbols-outlined" id="theme-icon">light_mode</span>
             </button>
-            <button @click="addDay" class="ml-1 w-8 h-8 md:w-9 md:h-9 shrink-0 rounded-full border border-dashed border-white/30 text-white/50 hover:text-m3-primary hover:border-m3-primary flex items-center justify-center transition-colors"><span class="material-symbols-rounded text-lg">add</span></button>
         </div>
-        <button @click="isExportModalOpen = true" class="shrink-0 flex items-center gap-2 px-3 md:px-4 py-2 rounded-full bg-white/5 hover:bg-white/10 text-xs transition-colors border border-white/10"><span class="material-symbols-rounded text-sm">image</span><span class="hidden xs:inline">匯出</span></button>
+        <div class="p-4">
+            <button onclick="openModal('trip-modal')" class="w-full bg-m3-primary text-m3-onPrimary py-3 rounded-xl font-medium flex items-center justify-center gap-2 hover:opacity-90 shadow-lg">
+                <span class="material-symbols-outlined">add</span> 建立新旅程
+            </button>
+        </div>
+        <div id="trip-list" class="flex-1 overflow-y-auto p-2 space-y-1 no-scrollbar pb-10"></div>
+    </aside>
+
+    <main class="flex-1 flex flex-col relative w-full">
+        <header class="p-4 bg-white/90 dark:bg-m3-base/90 backdrop-blur-md sticky top-0 z-30 border-b dark:border-gray-800 flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <button class="md:hidden p-2 rounded-full active:bg-gray-200 dark:active:bg-gray-800" onclick="toggleSidebar()">
+                    <span class="material-symbols-outlined">menu</span>
+                </button>
+                <div class="overflow-hidden">
+                    <h2 id="current-trip-title" class="text-xl font-bold truncate">載入中...</h2>
+                    <p id="current-trip-dates" class="text-xs text-gray-500 dark:text-gray-400">請建立行程</p>
+                </div>
+            </div>
+            <button onclick="shareItinerary()" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-m3-surface2">
+                <span class="material-symbols-outlined">ios_share</span>
+            </button>
+        </header>
+
+        <div class="flex-1 overflow-y-auto p-4 space-y-4 pb-24 no-scrollbar">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div class="bg-blue-50/50 dark:bg-m3-surface2/50 p-4 rounded-2xl border border-white/10">
+                    <div class="flex justify-between">
+                        <div><h3 id="weather-temp" class="text-3xl font-bold">--°</h3><p id="weather-desc" class="text-xs">更新中...</p></div>
+                        <span class="material-symbols-outlined text-4xl text-m3-primary">cloud</span>
+                    </div>
+                </div>
+                <div class="bg-green-50/50 dark:bg-m3-surface2/50 p-4 rounded-2xl border border-white/10">
+                    <div class="flex justify-between items-start">
+                        <p class="text-xs font-bold uppercase opacity-70">預估花費</p>
+                        <button onclick="fetchExchangeRate()" class="text-[10px] bg-black/10 px-2 py-1 rounded hover:bg-black/20">更新匯率</button>
+                    </div>
+                    <h3 id="total-cost" class="text-2xl font-bold mt-1">NT$ 0</h3>
+                    <div class="flex items-center gap-2 mt-2">
+                        <span class="text-xs opacity-50">JPY→TWD</span>
+                        <input type="number" id="rate-input" value="215" class="bg-transparent w-12 text-xs text-center border-b border-gray-500" onchange="manualRateUpdate()">
+                    </div>
+                </div>
+                <div class="bg-gray-100 dark:bg-m3-surface2 rounded-2xl h-24 relative overflow-hidden">
+                    <div id="mini-map" class="w-full h-full opacity-70"></div>
+                </div>
+            </div>
+            <div id="itinerary-list" class="space-y-4 pb-10"></div>
+        </div>
+
+        <button onclick="prepareEditItem(null)" class="fab-btn absolute bottom-8 right-6 w-14 h-14 bg-m3-tertiary text-[#3e001d] rounded-2xl shadow-xl flex items-center justify-center hover:scale-110 transition active:scale-95">
+            <span class="material-symbols-outlined text-3xl">add</span>
+        </button>
+    </main>
+
+    <div id="item-modal" style="display:none;" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[60] flex items-end md:items-center justify-center sm:p-4">
+        <div class="bg-white dark:bg-[#252329] w-full max-w-md p-6 rounded-t-3xl md:rounded-3xl shadow-2xl h-[85vh] md:h-auto overflow-y-auto">
+            <div class="flex justify-between mb-4">
+                <h3 class="text-xl font-bold" id="modal-title">新增行程</h3>
+                <button onclick="closeModal('item-modal')" class="p-1"><span class="material-symbols-outlined">close</span></button>
+            </div>
+            <form id="item-form" class="space-y-4">
+                <input type="hidden" id="edit-id">
+                
+                <div class="flex gap-2 p-1 bg-gray-100 dark:bg-white/5 rounded-xl">
+                    <button type="button" class="flex-1 py-2 rounded-lg text-sm font-bold transition" id="type-normal" onclick="setFormType('normal')">一般</button>
+                    <button type="button" class="flex-1 py-2 rounded-lg text-sm font-bold transition opacity-50" id="type-flight" onclick="setFormType('flight')">起降時間</button>
+                </div>
+                <input type="hidden" id="item-type" value="normal">
+
+                <div>
+                    <label class="text-[10px] opacity-70 pl-1 mb-2 block">類別</label>
+                    <div class="grid grid-cols-6 gap-2">
+                        <div>
+                            <input type="radio" name="category" value="food" id="cat-food" class="cat-radio hidden">
+                            <label for="cat-food" class="flex flex-col items-center justify-center p-2 rounded-xl border border-transparent hover:bg-gray-100 dark:hover:bg-white/10 cursor-pointer transition">
+                                <span class="material-symbols-outlined text-xl mb-1">restaurant</span>
+                                <span class="text-[9px]">美食</span>
+                            </label>
+                        </div>
+                        <div>
+                            <input type="radio" name="category" value="shopping" id="cat-shopping" class="cat-radio hidden">
+                            <label for="cat-shopping" class="flex flex-col items-center justify-center p-2 rounded-xl border border-transparent hover:bg-gray-100 dark:hover:bg-white/10 cursor-pointer transition">
+                                <span class="material-symbols-outlined text-xl mb-1">shopping_bag</span>
+                                <span class="text-[9px]">購物</span>
+                            </label>
+                        </div>
+                        <div>
+                            <input type="radio" name="category" value="transport" id="cat-transport" class="cat-radio hidden">
+                            <label for="cat-transport" class="flex flex-col items-center justify-center p-2 rounded-xl border border-transparent hover:bg-gray-100 dark:hover:bg-white/10 cursor-pointer transition">
+                                <span class="material-symbols-outlined text-xl mb-1">train</span>
+                                <span class="text-[9px]">交通</span>
+                            </label>
+                        </div>
+                        <div>
+                            <input type="radio" name="category" value="hotel" id="cat-hotel" class="cat-radio hidden">
+                            <label for="cat-hotel" class="flex flex-col items-center justify-center p-2 rounded-xl border border-transparent hover:bg-gray-100 dark:hover:bg-white/10 cursor-pointer transition">
+                                <span class="material-symbols-outlined text-xl mb-1">hotel</span>
+                                <span class="text-[9px]">住宿</span>
+                            </label>
+                        </div>
+                        <div>
+                            <input type="radio" name="category" value="flight" id="cat-flight" class="cat-radio hidden">
+                            <label for="cat-flight" class="flex flex-col items-center justify-center p-2 rounded-xl border border-transparent hover:bg-gray-100 dark:hover:bg-white/10 cursor-pointer transition">
+                                <span class="material-symbols-outlined text-xl mb-1">flight</span>
+                                <span class="text-[9px]">航班</span>
+                            </label>
+                        </div>
+                        <div>
+                            <input type="radio" name="category" value="other" id="cat-other" class="cat-radio hidden" checked>
+                            <label for="cat-other" class="flex flex-col items-center justify-center p-2 rounded-xl border border-transparent hover:bg-gray-100 dark:hover:bg-white/10 cursor-pointer transition">
+                                <span class="material-symbols-outlined text-xl mb-1">dataset</span>
+                                <span class="text-[9px]">其他</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-[10px] opacity-70 pl-1">日期</label>
+                        <input type="date" id="item-date" class="bg-gray-100 dark:bg-white/10 p-3 rounded-xl w-full outline-none" required>
+                    </div>
+                    <div>
+                        <label class="text-[10px] opacity-70 pl-1" id="time-label">時間</label>
+                        <input type="time" id="item-time" class="bg-gray-100 dark:bg-white/10 p-3 rounded-xl w-full outline-none" required>
+                    </div>
+                </div>
+
+                <div id="flight-arrival-field" class="hidden">
+                    <label class="text-[10px] opacity-70 pl-1">抵達時間</label>
+                    <input type="time" id="item-end-time" class="bg-gray-100 dark:bg-white/10 p-3 rounded-xl w-full outline-none">
+                </div>
+
+                <input type="text" id="item-title" placeholder="標題 / 地點" class="bg-gray-100 dark:bg-white/10 p-3 rounded-xl w-full outline-none font-bold" required>
+                
+                <div class="grid grid-cols-3 gap-2">
+                    <input type="number" id="item-cost" placeholder="費用" class="col-span-2 bg-gray-100 dark:bg-white/10 p-3 rounded-xl w-full outline-none">
+                    <select id="item-currency" class="bg-gray-100 dark:bg-white/10 p-3 rounded-xl w-full outline-none">
+                        <option value="JPY">JPY</option>
+                        <option value="TWD">TWD</option>
+                    </select>
+                </div>
+                <textarea id="item-note" placeholder="備註..." rows="2" class="bg-gray-100 dark:bg-white/10 p-3 rounded-xl w-full outline-none"></textarea>
+                <button type="submit" class="w-full py-3 bg-m3-primary text-m3-onPrimary rounded-xl font-bold text-lg mt-2">儲存</button>
+            </form>
+        </div>
     </div>
 
-    <main v-if="currentDayData" class="relative min-h-[400px]">
-        <div class="absolute top-0 bottom-0 left-[16px] md:left-[35px] w-[2px] bg-white/10 transition-all duration-300"></div>
-
-        <div v-for="(item, index) in currentDayData.items" :key="item.id" class="mb-2 relative transition-all duration-300" :draggable="index !== 0" @dragstart="onDragStartItem($event, index)" @drop="onDropItem($event, index)" @dragover.prevent @dragenter.prevent>
-            <div v-if="item.transport" class="flex flex-col mb-4 pl-[36px] md:pl-[60px] relative">
-                <div class="absolute left-[16px] md:left-[35px] -top-6 bottom-0 w-[2px] border-l-2 border-dotted border-m3-tertiary z-10 h-[140%]"></div>
-                <div class="bg-m3-surface-container-high border border-m3-tertiary/30 rounded-lg px-2 md:px-3 py-1.5 md:py-2 text-[10px] md:text-xs text-m3-tertiary w-fit mb-1 max-w-full">
-                    <div class="flex flex-wrap items-center gap-1 md:gap-2">
-                        <span class="material-symbols-rounded text-sm md:text-base">{{ getTransportIcon(item.transport.type) }}</span>
-                        <span class="font-bold truncate max-w-[150px]">{{ item.transport.method }}</span>
-                        <span class="opacity-60 border-l border-white/20 pl-2">{{ item.transport.duration }} min</span>
-                    </div>
+    <div id="trip-modal" style="display:none;" class="fixed inset-0 bg-black/90 z-[60] flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-m3-surface w-full max-w-sm p-8 rounded-3xl text-center shadow-2xl">
+            <h3 class="text-2xl font-bold mb-4">建立新旅程</h3>
+            <form id="trip-form" class="space-y-4">
+                <input type="text" id="trip-name" placeholder="旅程名稱" class="w-full bg-gray-100 dark:bg-m3-surface2 p-4 rounded-xl text-center font-bold outline-none" required>
+                <div class="flex gap-2">
+                    <button type="button" onclick="closeModal('trip-modal')" class="flex-1 py-3 text-gray-500">取消</button>
+                    <button type="submit" class="flex-1 py-3 bg-m3-primary text-m3-onPrimary rounded-xl font-bold">建立</button>
                 </div>
-            </div>
-
-            <div class="relative pl-[36px] md:pl-[60px]">
-                <div class="absolute left-[10px] md:left-[29px] top-6 w-[14px] h-[14px] bg-m3-surface border-2 border-m3-primary rounded-full z-20 shadow-[0_0_8px_rgba(0,242,255,0.8)]"></div>
-                <div class="bg-m3-surface-container rounded-[20px] md:rounded-[24px] border overflow-hidden transition-all hover:shadow-lg group mb-3 relative" :class="[index === 0 ? 'border-m3-primary/30' : 'border-white/5 cursor-grab active:cursor-grabbing']">
-                    <div v-if="index === 0" class="absolute top-2 left-2 text-m3-primary opacity-50 z-0"><span class="material-symbols-rounded text-lg">push_pin</span></div>
-                    <div v-else class="absolute top-1/2 -translate-y-1/2 left-1 text-white/10 z-0 md:opacity-0 group-hover:opacity-100"><span class="material-symbols-rounded">drag_indicator</span></div>
-
-                    <div class="p-4 md:p-5 relative z-10 pl-6 md:pl-5">
-                        <div v-if="item.weatherData" class="absolute top-4 right-4 md:top-5 md:right-5 text-m3-on-surface-variant flex flex-col items-center animate-fade-in z-10">
-                            <span class="material-symbols-rounded text-xl md:text-2xl text-m3-weather drop-shadow-md">{{ getWeatherIcon(item.weatherData.code) }}</span>
-                            <span class="text-[10px] font-roboto font-bold mt-1">{{ item.weatherData.temp }}°C</span>
-                        </div>
-                        <div v-else-if="item.isLoadingWeather" class="absolute top-4 right-4 text-m3-on-surface-variant opacity-50 text-[10px]"><span class="material-symbols-rounded text-base animate-spin">sync</span></div>
-
-                        <div class="absolute top-12 right-3 md:top-5 md:right-20 flex flex-col md:flex-row gap-1 md:opacity-0 group-hover:opacity-100 transition-opacity z-10">
-                            <button @click="openEditModal(item)" class="p-2 rounded-full bg-black/20 md:bg-transparent hover:bg-white/10 text-m3-on-surface-variant"><span class="material-symbols-rounded text-base">edit</span></button>
-                            <button v-if="index !== 0" @click="deleteItem(item.id)" class="p-2 rounded-full bg-black/20 md:bg-transparent hover:bg-white/10 text-m3-on-surface-variant hover:text-red-400"><span class="material-symbols-rounded text-base">delete</span></button>
-                        </div>
-
-                        <div class="flex flex-wrap items-center gap-2 md:gap-3 mb-2 pr-12">
-                            <span class="font-roboto text-m3-primary text-base md:text-lg font-bold bg-m3-primary/10 px-2 rounded">{{ item.time }}</span>
-                            <span v-if="item.stayDuration" class="text-[10px] bg-white/5 px-2 py-0.5 md:py-1 rounded text-m3-on-surface-variant/70 border border-white/5 whitespace-nowrap"><span class="material-symbols-rounded text-[10px] align-middle mr-1">schedule</span>停留 {{ item.stayDuration }} 分</span>
-                        </div>
-                        <h3 class="text-lg md:text-xl font-medium mb-1 pr-8 break-words">{{ item.title }}</h3>
-                        <div class="flex flex-wrap items-center gap-2 mb-3">
-                            <div class="flex items-center gap-1 text-xs md:text-sm text-m3-on-surface-variant truncate max-w-full"><span class="material-symbols-rounded text-sm md:text-base shrink-0">location_on</span><span class="truncate">{{ item.location }}</span></div>
-                            <button @click="item.showMap = !item.showMap" class="text-[10px] px-2 py-0.5 rounded border border-white/20 text-m3-on-surface-variant hover:border-m3-primary hover:text-m3-primary transition-colors flex items-center gap-1"><span class="material-symbols-rounded text-sm">map</span> Map</button>
-                        </div>
-                        <p v-if="item.note" class="text-xs md:text-sm text-m3-on-surface-variant/80 bg-black/20 p-3 rounded-xl leading-relaxed border-l-2 border-m3-secondary/50 break-words">{{ item.note }}</p>
-                    </div>
-                    <div v-if="item.showMap" class="bg-black/40 border-t border-white/5 p-2 animate-fade-in">
-                         <iframe class="w-full h-[180px] md:h-[200px] rounded-xl opacity-80 hover:opacity-100 transition-opacity invert-[.85] hue-rotate-180" loading="lazy" :src="`https://maps.google.com/maps?q=${encodeURIComponent(item.location)}&t=&z=15&ie=UTF8&iwloc=&output=embed`" frameborder="0" scrolling="no" marginheight="0" marginwidth="0"></iframe>
-                    </div>
-                </div>
-            </div>
+            </form>
         </div>
-        
-        <div v-if="currentDayData.items.length === 0" class="py-12 ml-4 md:ml-8 text-center text-m3-on-surface-variant/40 border-2 border-dashed border-white/10 rounded-3xl"><span class="material-symbols-rounded text-4xl mb-2 block">add_location_alt</span>點擊右下角新增第一個行程</div>
-    </main>
-    
-    <div class="mt-12 mb-8 text-center"><button @click="resetData" class="text-xs text-white/20 hover:text-red-400 underline transition-colors px-4 py-2">清除所有資料並重置</button></div>
+    </div>
 
-    <button @click="openAddModal" class="fixed bottom-6 right-6 w-12 h-12 md:w-14 md:h-14 bg-gradient-to-tr from-m3-primary to-[#80F9FF] text-black rounded-[16px] md:rounded-[20px] flex items-center justify-center shadow-neon hover:scale-110 active:scale-95 transition-transform z-50">
-        <span class="material-symbols-rounded text-2xl md:text-3xl">add</span>
-    </button>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // --- Core Data ---
+        let appData = { trips: [], currentTripId: null, settings: { theme: 'dark', exchangeRate: 0.215 } };
+        let lastInputDate = null;
 
-    <div v-if="isModalOpen" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] flex items-end md:items-center justify-center p-0 md:p-4 animate-fade-in" style="display: none;" :style="{ display: isModalOpen ? 'flex' : 'none' }">
-        <div class="bg-m3-surface-container-high w-full md:max-w-md rounded-t-[32px] md:rounded-[32px] overflow-hidden shadow-2xl animate-slide-up md:animate-scale-in border-t md:border border-white/10 max-h-[85vh] overflow-y-auto">
+        // --- Init ---
+        document.addEventListener('DOMContentLoaded', () => {
+            try {
+                const saved = localStorage.getItem('tabinote_data_v5');
+                if (saved) {
+                    appData = JSON.parse(saved);
+                    if (!appData.trips) appData.trips = [];
+                }
+            } catch (e) { localStorage.removeItem('tabinote_data_v5'); }
+
+            if (appData.settings.theme === 'light') {
+                document.documentElement.classList.remove('dark');
+                document.getElementById('theme-icon').innerText = 'dark_mode';
+            }
+            document.getElementById('rate-input').value = Math.round(appData.settings.exchangeRate * 1000);
+
+            initMapSafe();
+            fetchExchangeRate();
+
+            document.getElementById('trip-form').addEventListener('submit', handleAddTrip);
+            document.getElementById('item-form').addEventListener('submit', handleSaveItem);
+
+            if (appData.trips.length === 0) {
+                openModal('trip-modal');
+            } else {
+                renderAll();
+            }
+        });
+
+        // --- Logic ---
+        function saveData() {
+            appData.settings.exchangeRate = (parseFloat(document.getElementById('rate-input').value) || 215) / 1000;
+            localStorage.setItem('tabinote_data_v5', JSON.stringify(appData));
+        }
+        function getCurrentTrip() { return appData.trips.find(t => t.id === appData.currentTripId) || appData.trips[0]; }
+        function handleAddTrip(e) {
+            e.preventDefault();
+            const newTrip = { id: Date.now(), name: document.getElementById('trip-name').value, items: [] };
+            appData.trips.push(newTrip);
+            appData.currentTripId = newTrip.id;
+            saveData();
+            renderAll();
+            closeModal('trip-modal');
+            document.getElementById('trip-form').reset();
+        }
+
+        // --- Form Logic ---
+        function setFormType(type) {
+            document.getElementById('item-type').value = type;
+            const flightField = document.getElementById('flight-arrival-field');
+            const btnNormal = document.getElementById('type-normal');
+            const btnFlight = document.getElementById('type-flight');
             
-            <div v-if="modalMode === 'flight'" class="p-6 space-y-6">
-                <h3 class="text-lg font-bold text-center text-m3-primary mb-4">航班設定</h3>
-                <div class="space-y-4">
-                    <div class="border-l-2 border-m3-primary pl-4">
-                        <h4 class="text-sm font-bold text-white mb-3">去程</h4>
-                        <div class="grid grid-cols-2 gap-3 mb-3">
-                            <div class="space-y-1"><label class="text-[10px] text-m3-on-surface-variant">DATE</label><input v-model="flightForm.outbound.date" type="date" class="w-full bg-black/20 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-m3-primary"></div>
-                            <div class="space-y-1"><label class="text-[10px] text-m3-on-surface-variant">TIME (DEP / ARR)</label><div class="flex gap-2"><input v-model="flightForm.outbound.time" type="time" class="w-full bg-black/20 rounded-lg px-2 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-m3-primary"><input v-model="flightForm.outbound.landingTime" type="time" class="w-full bg-black/20 rounded-lg px-2 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-m3-primary"></div></div>
-                        </div>
-                        <div class="grid grid-cols-2 gap-3">
-                            <div class="space-y-1"><label class="text-[10px] text-m3-on-surface-variant">FLIGHT</label><input v-model="flightForm.outbound.flight" type="text" placeholder="JX800" class="w-full bg-black/20 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-m3-primary"></div>
-                            <div class="space-y-1"><label class="text-[10px] text-m3-on-surface-variant">TERM</label><input v-model="flightForm.outbound.terminal" type="text" placeholder="T1" class="w-full bg-black/20 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-m3-primary"></div>
-                        </div>
-                    </div>
-                    <div class="border-l-2 border-m3-secondary pl-4">
-                        <h4 class="text-sm font-bold text-white mb-3">回程</h4>
-                        <div class="grid grid-cols-2 gap-3 mb-3">
-                            <div class="space-y-1"><label class="text-[10px] text-m3-on-surface-variant">DATE</label><input v-model="flightForm.inbound.date" type="date" class="w-full bg-black/20 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-m3-secondary"></div>
-                            <div class="space-y-1"><label class="text-[10px] text-m3-on-surface-variant">TIME (DEP / ARR)</label><div class="flex gap-2"><input v-model="flightForm.inbound.time" type="time" class="w-full bg-black/20 rounded-lg px-2 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-m3-secondary"><input v-model="flightForm.inbound.landingTime" type="time" class="w-full bg-black/20 rounded-lg px-2 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-m3-secondary"></div></div>
-                        </div>
-                        <div class="grid grid-cols-2 gap-3">
-                            <div class="space-y-1"><label class="text-[10px] text-m3-on-surface-variant">FLIGHT</label><input v-model="flightForm.inbound.flight" type="text" placeholder="JX801" class="w-full bg-black/20 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-m3-secondary"></div>
-                            <div class="space-y-1"><label class="text-[10px] text-m3-on-surface-variant">TERM</label><input v-model="flightForm.inbound.terminal" type="text" placeholder="T2" class="w-full bg-black/20 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-m3-secondary"></div>
-                        </div>
-                    </div>
-                </div>
-                <div class="flex gap-3 pt-4">
-                    <button @click="closeModal" class="flex-1 py-3 rounded-xl text-m3-on-surface-variant hover:bg-white/5 transition-colors">取消</button>
-                    <button @click="saveFlightData" class="flex-1 py-3 rounded-xl font-bold text-black bg-m3-primary shadow-lg transition-transform active:scale-95">儲存</button>
-                </div>
-            </div>
+            if (type === 'flight') {
+                flightField.classList.remove('hidden');
+                btnFlight.classList.remove('opacity-50');
+                btnFlight.classList.add('bg-m3-primary', 'text-m3-onPrimary');
+                btnNormal.classList.add('opacity-50');
+                btnNormal.classList.remove('bg-m3-primary', 'text-m3-onPrimary');
+                document.getElementById('time-label').innerText = "起飛時間";
+                // Auto select flight category if in flight mode
+                document.getElementById('cat-flight').checked = true;
+            } else {
+                flightField.classList.add('hidden');
+                btnNormal.classList.remove('opacity-50');
+                btnNormal.classList.add('bg-m3-primary', 'text-m3-onPrimary');
+                btnFlight.classList.add('opacity-50');
+                btnFlight.classList.remove('bg-m3-primary', 'text-m3-onPrimary');
+                document.getElementById('time-label').innerText = "時間";
+            }
+        }
 
-            <div v-else>
-                <div class="grid grid-cols-2 text-center border-b border-white/10 sticky top-0 bg-m3-surface-container-high z-10">
-                    <button @click="modalMode = 'itinerary'" :class="['py-4 text-sm font-medium transition-colors', modalMode === 'itinerary' ? 'text-m3-primary border-b-2 border-m3-primary bg-white/5' : 'text-m3-on-surface-variant']">行程規劃</button>
-                    <button v-if="!isEditing || isEditingExpense" @click="modalMode = 'expense'" :class="['py-4 text-sm font-medium transition-colors', modalMode === 'expense' ? 'text-m3-secondary border-b-2 border-m3-secondary bg-white/5' : 'text-m3-on-surface-variant']">{{ isEditingExpense ? '編輯消費' : '新增消費' }}</button>
-                </div>
-                <div class="p-6 space-y-5 pb-10 md:pb-6">
-                    <template v-if="modalMode === 'itinerary'">
-                        <div class="grid grid-cols-2 gap-3">
-                            <div class="space-y-1"><label class="text-[10px] text-m3-primary font-bold ml-1">START TIME</label><input v-model="form.time" type="time" class="w-full bg-black/20 rounded-xl px-2 py-3 text-center focus:outline-none focus:ring-1 focus:ring-m3-primary text-lg"></div>
-                            <div class="space-y-1"><label class="text-[10px] text-m3-primary font-bold ml-1">STAY (Min)</label><input v-model.number="form.stayDuration" type="number" class="w-full bg-black/20 rounded-xl px-2 py-3 text-center focus:outline-none focus:ring-1 focus:ring-m3-primary text-lg" placeholder="不填寫"></div>
-                        </div>
-                        <div class="text-[10px] text-m3-on-surface-variant opacity-60 -mt-3 text-right" v-if="!isFirstItem">時間留空將自動計算</div>
-                        <div class="space-y-1"><label class="text-[10px] text-m3-primary font-bold ml-1">ACTIVITY TITLE</label><input v-model="form.title" type="text" placeholder="例如：晴空塔" class="w-full bg-black/20 rounded-xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-m3-primary text-base font-medium"></div>
-                        <div class="space-y-1"><label class="text-[10px] text-m3-primary font-bold ml-1">LOCATION</label><input v-model="form.location" type="text" placeholder="請輸入英文地名" class="w-full bg-black/20 rounded-xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-m3-primary text-base"></div>
-                        <div class="bg-m3-tertiary/5 rounded-xl p-4 border border-m3-tertiary/20">
-                            <div class="flex justify-between items-center mb-2"><label class="text-[10px] text-m3-tertiary font-bold">TRANSPORT TO HERE</label><button v-if="form.transport.has" @click="form.transport.has = false" class="text-[10px] text-red-300">清除</button></div>
-                            <div v-if="!form.transport.has"><button @click="form.transport.has = true" class="w-full py-2 border border-dashed border-m3-tertiary/40 rounded-lg text-xs text-m3-tertiary hover:bg-m3-tertiary/10">+ 新增抵達此處的交通</button></div>
-                            <div v-else class="grid grid-cols-2 gap-2">
-                                <select v-model="form.transport.type" class="bg-black/20 rounded-lg px-2 py-2 text-xs focus:outline-none text-white h-10"><option value="train">電車</option><option value="walk">步行</option><option value="taxi">計程車</option><option value="bus">巴士</option><option value="plane">飛機</option></select>
-                                <input v-model="form.transport.method" type="text" placeholder="路線" class="bg-black/20 rounded-lg px-3 py-2 text-xs focus:outline-none h-10">
-                                <div class="col-span-2 flex items-center bg-black/20 rounded-lg px-3 h-10"><input v-model.number="form.transport.duration" type="number" placeholder="耗時" class="bg-transparent w-full py-2 text-xs focus:outline-none"><span class="text-xs text-white/50">min</span></div>
+        function prepareEditItem(itemId) {
+            const trip = getCurrentTrip();
+            if (!trip && !itemId) return openModal('trip-modal');
+
+            const modalTitle = document.getElementById('modal-title');
+            const editIdInput = document.getElementById('edit-id');
+            
+            if (itemId) {
+                const item = trip.items.find(i => i.id === itemId);
+                if (!item) return;
+                modalTitle.innerText = "修改行程";
+                editIdInput.value = item.id;
+                document.getElementById('item-date').value = item.date;
+                document.getElementById('item-time').value = item.time;
+                document.getElementById('item-title').value = item.title;
+                document.getElementById('item-cost').value = item.cost || '';
+                document.getElementById('item-currency').value = item.currency;
+                document.getElementById('item-note').value = item.note || '';
+                
+                // Set Type
+                setFormType(item.type || 'normal');
+                if (item.type === 'flight') document.getElementById('item-end-time').value = item.endTime || '';
+                
+                // Set Category
+                const cat = item.category || 'other';
+                const catRadio = document.querySelector(`input[name="category"][value="${cat}"]`);
+                if(catRadio) catRadio.checked = true;
+
+            } else {
+                modalTitle.innerText = "新增行程";
+                editIdInput.value = ""; 
+                setFormType('normal');
+                document.getElementById('cat-other').checked = true;
+                
+                let defDate = lastInputDate || (trip.items.length ? trip.items[trip.items.length-1].date : new Date().toISOString().split('T')[0]);
+                document.getElementById('item-date').value = defDate;
+                document.getElementById('item-time').value = "09:00";
+                document.getElementById('item-end-time').value = "";
+                document.getElementById('item-title').value = "";
+                document.getElementById('item-cost').value = "";
+                document.getElementById('item-note').value = "";
+            }
+            openModal('item-modal');
+        }
+
+        function handleSaveItem(e) {
+            e.preventDefault();
+            const trip = getCurrentTrip();
+            if (!trip) return;
+
+            const editId = document.getElementById('edit-id').value;
+            const dateVal = document.getElementById('item-date').value;
+            lastInputDate = dateVal;
+            
+            const selectedCat = document.querySelector('input[name="category"]:checked')?.value || 'other';
+
+            const itemData = {
+                id: editId ? parseInt(editId) : Date.now(),
+                type: document.getElementById('item-type').value,
+                category: selectedCat,
+                date: dateVal,
+                time: document.getElementById('item-time').value,
+                endTime: document.getElementById('item-end-time').value,
+                title: document.getElementById('item-title').value,
+                cost: parseFloat(document.getElementById('item-cost').value) || 0,
+                currency: document.getElementById('item-currency').value,
+                note: document.getElementById('item-note').value
+            };
+
+            if (editId) {
+                const index = trip.items.findIndex(i => i.id === parseInt(editId));
+                if (index !== -1) trip.items[index] = itemData;
+            } else {
+                trip.items.push(itemData);
+            }
+
+            trip.items.sort((a, b) => new Date(`${a.date}T${a.time}`) - new Date(`${b.date}T${b.time}`));
+            saveData();
+            renderAll();
+            closeModal('item-modal');
+        }
+
+        function deleteItem(e, id) {
+            e.stopPropagation();
+            if(confirm('刪除此項目？')) {
+                const trip = getCurrentTrip();
+                trip.items = trip.items.filter(i => i.id !== id);
+                saveData();
+                renderAll();
+            }
+        }
+
+        // --- Render ---
+        function renderAll() {
+            const trip = getCurrentTrip();
+            if(!trip) return;
+            
+            document.getElementById('current-trip-title').innerText = trip.name;
+            document.getElementById('current-trip-dates').innerText = `${trip.items.length} 個項目`;
+            
+            const list = document.getElementById('trip-list');
+            list.innerHTML = '';
+            appData.trips.forEach(t => {
+                const div = document.createElement('div');
+                div.className = `p-3 rounded-xl cursor-pointer ${t.id === appData.currentTripId ? 'bg-m3-surface2 border border-m3-primary' : 'hover:bg-gray-800'}`;
+                div.innerHTML = `<span class="font-bold">${t.name}</span>`;
+                div.onclick = () => { appData.currentTripId = t.id; saveData(); renderAll(); };
+                list.appendChild(div);
+            });
+
+            const mainList = document.getElementById('itinerary-list');
+            mainList.innerHTML = '';
+            let totalTWD = 0;
+            let lastDate = '';
+            const rate = appData.settings.exchangeRate;
+
+            const iconMap = {
+                'food': 'restaurant',
+                'shopping': 'shopping_bag',
+                'transport': 'train',
+                'hotel': 'hotel',
+                'flight': 'flight',
+                'other': 'dataset'
+            };
+
+            trip.items.forEach(item => {
+                if(item.cost > 0) totalTWD += (item.currency === 'JPY' ? item.cost * rate : item.cost);
+                
+                if(item.date !== lastDate) {
+                    const d = new Date(item.date);
+                    const dayStr = ['日','一','二','三','四','五','六'][d.getDay()];
+                    mainList.innerHTML += `<div class="sticky top-0 bg-white/95 dark:bg-m3-base/95 backdrop-blur z-20 py-2 pt-4 border-b dark:border-gray-800 flex items-baseline gap-2">
+                        <span class="text-xl font-bold">${item.date.substring(5).replace('-','/')}</span>
+                        <span class="text-xs text-m3-tertiary font-bold">週${dayStr}</span>
+                    </div>`;
+                    lastDate = item.date;
+                }
+
+                const card = document.createElement('div');
+                card.className = 'bg-white dark:bg-m3-surface p-4 rounded-xl border border-gray-100 dark:border-gray-800 relative group sortable-item cursor-pointer hover:border-m3-primary transition';
+                card.setAttribute('data-id', item.id);
+                card.onclick = () => prepareEditItem(item.id);
+                
+                const mapLink = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.title)}`;
+                const transitLink = `https://transit.yahoo.co.jp/search/result?from=&to=${encodeURIComponent(item.title)}`;
+                
+                let timeDisplay = item.time;
+                let icon = iconMap[item.category] || 'dataset';
+                if (item.type === 'flight') {
+                    timeDisplay = `<div class="flex flex-col items-center leading-none gap-1">
+                        <span>${item.time}</span><span class="text-[10px] opacity-50">↓</span><span>${item.endTime||'??:??'}</span>
+                    </div>`;
+                    if(item.category === 'flight') icon = 'flight_takeoff';
+                }
+
+                card.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <div class="flex gap-4 items-center">
+                            <div class="font-mono font-bold text-m3-primary min-w-[50px] text-center">${timeDisplay}</div>
+                            
+                            <div class="w-10 h-10 rounded-full bg-m3-surface2 flex items-center justify-center text-m3-secondary shrink-0">
+                                <span class="material-symbols-outlined text-lg">${icon}</span>
+                            </div>
+
+                            <div>
+                                <div class="font-bold text-lg leading-tight flex items-center gap-2">${item.title}</div>
+                                ${item.note ? `<div class="text-xs text-gray-500 mt-1 line-clamp-2">${item.note}</div>` : ''}
                             </div>
                         </div>
-                        <div class="space-y-1"><label class="text-[10px] text-m3-primary font-bold ml-1">NOTE</label><textarea v-model="form.note" rows="2" placeholder="備註..." class="w-full bg-black/20 rounded-xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-m3-primary resize-none text-sm"></textarea></div>
-                    </template>
-                    <template v-else>
-                        <div class="space-y-4">
-                            <div class="space-y-1"><label class="text-[10px] text-m3-secondary font-bold ml-1">DATE</label><select v-model="expenseForm.dayId" class="w-full bg-black/20 rounded-xl px-4 py-3 text-white focus:outline-none focus:ring-1 focus:ring-m3-secondary text-sm"><option v-for="day in travelData" :key="day.id" :value="day.id">{{ day.dayLabel }} - {{ formatDateShort(day.date) }}</option></select></div>
-                            <div class="flex gap-2"><div class="flex bg-black/20 rounded-xl p-1"><button @click="expenseForm.currency = 'JPY'" :class="['px-3 md:px-4 py-2 rounded-lg text-xs md:text-sm transition-all', expenseForm.currency === 'JPY' ? 'bg-m3-secondary text-black font-bold' : 'text-m3-on-surface-variant']">JPY</button><button @click="expenseForm.currency = 'TWD'" :class="['px-3 md:px-4 py-2 rounded-lg text-xs md:text-sm transition-all', expenseForm.currency === 'TWD' ? 'bg-m3-secondary text-black font-bold' : 'text-m3-on-surface-variant']">TWD</button></div><input v-model.number="expenseForm.amount" type="number" placeholder="金額" class="flex-1 bg-black/20 rounded-xl px-4 py-2 font-roboto text-xl focus:outline-none focus:ring-1 focus:ring-m3-secondary"></div>
-                            <div class="space-y-1"><label class="text-[10px] text-m3-secondary font-bold ml-1">CATEGORY</label><div class="flex flex-wrap gap-2"><button v-for="cat in categories" :key="cat" @click="expenseForm.category = cat" :class="['px-3 py-1.5 rounded-lg text-xs border', expenseForm.category === cat ? 'bg-m3-secondary border-m3-secondary text-black font-bold' : 'border-white/10 text-m3-on-surface-variant']">{{ cat }}</button></div></div>
-                            <input v-model="expenseForm.title" type="text" placeholder="消費項目" class="w-full bg-black/20 rounded-xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-m3-secondary text-base">
-                        </div>
-                    </template>
-                    <div class="flex gap-3 pt-2">
-                        <button @click="closeModal" class="flex-1 py-3 rounded-xl text-m3-on-surface-variant hover:bg-white/5 transition-colors">取消</button>
-                        <button @click="saveData" :class="['flex-1 py-3 rounded-xl font-bold text-black shadow-lg transition-transform active:scale-95', modalMode === 'itinerary' ? 'bg-m3-primary shadow-neon' : 'bg-m3-secondary']">{{ isEditing || isEditingExpense ? '更新' : '新增' }}</button>
+                        ${item.cost > 0 ? `<div class="text-xs font-mono bg-black/20 px-2 py-1 rounded whitespace-nowrap">${item.currency} ${item.cost}</div>` : ''}
                     </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div v-if="isExportModalOpen" class="fixed inset-0 bg-black/90 backdrop-blur-sm z-[200] flex items-center justify-center p-4 animate-fade-in" style="display: none;" :style="{ display: isExportModalOpen ? 'flex' : 'none' }">
-        <div class="bg-m3-surface-container w-full max-w-sm rounded-3xl p-6 shadow-2xl border border-white/10">
-            <h3 class="text-lg font-bold text-center mb-6">選擇要匯出的天數</h3>
-            <div class="space-y-2 max-h-[60vh] overflow-y-auto no-scrollbar mb-6">
-                <button v-for="day in travelData" :key="day.id" @click="performExport(day)" class="w-full p-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 hover:border-m3-primary transition-all text-left flex justify-between items-center group">
-                    <div><div class="font-bold text-m3-primary group-hover:translate-x-1 transition-transform">{{ day.dayLabel }}</div><div class="text-xs text-white/50">{{ formatDateShort(day.date) }} {{ getWeekday(day.date) }}</div></div>
-                    <span class="material-symbols-rounded text-white/20 group-hover:text-m3-primary">download</span>
-                </button>
-            </div>
-            <button @click="isExportModalOpen = false" class="w-full py-3 rounded-full text-m3-on-surface-variant hover:bg-white/5">取消</button>
-        </div>
-    </div>
-
-    <div id="hidden-export-container"><div v-if="exportData" class="space-y-6"><header class="border-b-2 border-m3-primary pb-4 mb-6"><h1 class="text-4xl font-bold text-m3-primary tracking-tight mb-2">{{ tripTitle }}</h1><div class="flex items-center justify-between"><span class="text-xl font-bold text-white">{{ exportData.dayLabel }}</span><span class="text-xl text-m3-on-surface-variant font-mono">{{ formatDateShort(exportData.date) }} {{ getWeekday(exportData.date) }}</span></div></header><div class="space-y-0 relative pl-4"><div class="absolute top-2 bottom-2 left-0 w-[2px] bg-white/20"></div><div v-for="item in exportData.items" :key="item.id" class="relative pl-8 py-4"><div class="absolute left-[-5px] top-6 w-[12px] h-[12px] bg-[#141218] border-2 border-m3-primary rounded-full z-10"></div><div class="flex items-baseline gap-4 mb-1"><span class="text-xl font-bold text-m3-primary font-roboto">{{ item.time }}</span><h2 class="text-2xl font-bold text-white">{{ item.title }}</h2></div><div class="text-m3-on-surface-variant text-sm mb-2 flex items-center gap-1"><span class="material-symbols-rounded text-sm">location_on</span> {{ item.location }}</div><p v-if="item.note" class="text-sm text-gray-400 border-l-2 border-gray-700 pl-3 py-1">{{ item.note }}</p></div><div v-if="exportData.items.length === 0" class="text-center text-gray-500 py-10">No activities planned.</div></div></div></div>
-
-</div> <script>
-    const { createApp, ref, reactive, computed, onMounted, watch } = Vue;
-
-    createApp({
-        setup() {
-            const STORAGE_KEY = 'tokyo-trip-v26-data';
-            const tripTitle = ref('東京旅程');
-            const tripStartDate = ref(new Date().toISOString().split('T')[0]);
-            const currentDayId = ref(1);
-            const exchangeRate = ref(0.215);
-            const globalWeather = ref(null);
-            const isModalOpen = ref(false);
-            const isExportModalOpen = ref(false);
-            const modalMode = ref('itinerary');
-            const editingItemId = ref(null);
-            const editingExpenseId = ref(null);
-            const showExpenseList = ref(false);
-            const dataLoaded = ref(false);
-            const exportData = ref(null);
-            const categories = ['餐飲', '交通', '購物', '住宿', '門票', '其他'];
-            
-            const flights = reactive({
-                outbound: { date: '', time: '', landingTime: '', flight: '', terminal: '' },
-                inbound: { date: '', time: '', landingTime: '', flight: '', terminal: '' }
-            });
-            const flightForm = reactive({ outbound: {}, inbound: {} });
-            
-            const travelData = reactive([ { id: 1, dayLabel: 'Day 1', date: tripStartDate.value, items: [] } ]);
-            const expensesData = reactive([]);
-
-            const form = reactive({ time: '', title: '', location: '', note: '', stayDuration: null, transport: { has: false, type: 'train', method: '', duration: 0 } });
-            const expenseForm = reactive({ title: '', amount: null, currency: 'JPY', category: '餐飲', dayId: null });
-
-            const currentDayData = computed(() => travelData.find(d => d.id === currentDayId.value));
-            const isEditing = computed(() => editingItemId.value !== null);
-            const isFirstItem = computed(() => isEditing.value && currentDayData.value && currentDayData.value.items.findIndex(i => i.id === editingItemId.value) === 0);
-            const isEditingExpense = computed(() => editingExpenseId.value !== null);
-            const hasFlightInfo = computed(() => flights.outbound.date || flights.inbound.date);
-            
-            const totalCostTWD = computed(() => expensesData.reduce((sum, item) => sum + (item.currency === 'TWD' ? (item.amount||0) : Math.round((item.amount||0) * exchangeRate.value)), 0));
-            const expensesByDay = computed(() => {
-                const groups = {};
-                expensesData.forEach(ex => { const dId = ex.dayId || travelData[0].id; if (!groups[dId]) groups[dId] = []; groups[dId].push(ex); });
-                return travelData.map(day => ({ day, expenses: groups[day.id] || [], subtotal: (groups[day.id] || []).reduce((s, i) => s + (i.currency==='TWD'?i.amount:Math.round(i.amount*exchangeRate.value)), 0) })).filter(g => g.expenses.length > 0);
+                    <div class="flex justify-end gap-3 mt-3 opacity-60 group-hover:opacity-100 transition">
+                        ${item.category === 'transport' || item.type === 'flight' ? '' : `<a href="${transitLink}" target="_blank" onclick="event.stopPropagation()" class="text-m3-secondary"><span class="material-symbols-outlined text-lg">directions_transit</span></a>`}
+                        <a href="${mapLink}" target="_blank" onclick="event.stopPropagation()" class="text-m3-secondary"><span class="material-symbols-outlined text-lg">map</span></a>
+                        <button onclick="deleteItem(event, ${item.id})" class="text-red-400 hover:scale-110 transition"><span class="material-symbols-outlined text-lg">delete</span></button>
+                    </div>
+                `;
+                mainList.appendChild(card);
             });
 
-            const addMinutes = (time, mins) => {
-                if(!time) return '';
-                const [h, m] = time.split(':').map(Number);
-                const totalMins = h * 60 + m + mins;
-                const newH = Math.floor(totalMins / 60) % 24;
-                const newM = totalMins % 60;
-                return `${String(newH).padStart(2,'0')}:${String(newM).padStart(2,'0')}`;
-            };
-
-            const recalculateSchedule = () => {
-                const day = currentDayData.value;
-                if (!day || day.items.length < 2) return;
-                for (let i = 1; i < day.items.length; i++) {
-                    const prev = day.items[i-1];
-                    const curr = day.items[i];
-                    if (prev.time) {
-                        const transportDuration = (curr.transport && curr.transport.has) ? (Number(curr.transport.duration)||0) : 0;
-                        const stayDuration = (prev.stayDuration === null || prev.stayDuration === '') ? 0 : Number(prev.stayDuration);
-                        // Only auto-calc if user didn't enter a time manually? 
-                        // Current logic: If valid time logic exists, overwrite. This might be too aggressive if user wants manual control.
-                        // Adjusted Logic v22: Overwrite only if calculation makes sense
-                        curr.time = addMinutes(prev.time, stayDuration + transportDuration);
-                    }
-                }
-            };
-
-            const recalculateDates = () => {
-                let base = new Date(tripStartDate.value);
-                travelData.forEach((d, i) => { let dt = new Date(base); dt.setDate(base.getDate()+i); d.date = dt.toISOString().split('T')[0]; });
-            };
-            const getWeekday = (s) => s ? ['週日','週一','週二','週三','週四','週五','週六'][new Date(s).getDay()] : '';
-            const formatDateShort = (s) => s ? `${new Date(s).getMonth()+1}/${new Date(s).getDate()}` : '';
-
-            const onDragStartItem = (e, index) => { 
-                if (index === 0) { e.preventDefault(); return; }
-                e.dataTransfer.setData('text/plain', index); 
-                e.target.classList.add('item-dragging'); 
-            };
-            const onDropItem = (e, targetIndex) => {
-                document.querySelectorAll('.item-dragging').forEach(el=>el.classList.remove('item-dragging'));
-                if (targetIndex === 0) return;
-                const sourceIndex = parseInt(e.dataTransfer.getData('text/plain'));
-                if (isNaN(sourceIndex) || sourceIndex === targetIndex) return;
-                const day = currentDayData.value;
-                const item = day.items.splice(sourceIndex, 1)[0];
-                day.items.splice(targetIndex, 0, item);
-                recalculateSchedule();
-            };
-
-            const updateItemWeather = async (item) => {
-                if(!item.location) return; item.isLoadingWeather=true; item.weatherData=null;
-                try {
-                    const g = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(item.location)}&count=1&format=json`)).json();
-                    if(g.results?.[0]) {
-                        const w = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${g.results[0].latitude}&longitude=${g.results[0].longitude}&current_weather=true`)).json();
-                        if(w.current_weather) item.weatherData = { temp: w.current_weather.temperature, code: w.current_weather.weathercode };
-                    }
-                } catch(e){} finally{ item.isLoadingWeather=false; }
-            };
-
-            const performExport = (day) => {
-                exportData.value = { ...day, items: day.items };
-                setTimeout(() => {
-                    const el = document.getElementById('hidden-export-container');
-                    html2canvas(el, { backgroundColor: '#141218', scale: 2 }).then(canvas => {
-                        const link = document.createElement('a');
-                        link.download = `${tripTitle.value}_${day.dayLabel}_${day.date}.png`;
-                        link.href = canvas.toDataURL();
-                        link.click();
-                        isExportModalOpen.value = false;
-                        exportData.value = null;
-                    });
-                }, 100);
-            };
-
-            const backupData = () => {
-                const data = localStorage.getItem(STORAGE_KEY);
-                if(!data) return alert("無資料可備份");
-                const blob = new Blob([data], {type: "application/json"});
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `Backup_${tripTitle.value}_${new Date().toISOString().slice(0,10)}.json`;
-                a.click();
-            };
-
-            const restoreData = (e) => {
-                const file = e.target.files[0];
-                if(!file) return;
-                const reader = new FileReader();
-                reader.onload = (ev) => {
-                    try {
-                        const d = JSON.parse(ev.target.result);
-                        if(d.travelData) {
-                            if(confirm("確定要還原此備份嗎？目前資料將被覆蓋。")) {
-                                localStorage.setItem(STORAGE_KEY, JSON.stringify(d));
-                                location.reload();
-                            }
-                        } else alert("無效的備份檔案");
-                    } catch(err) { alert("檔案讀取錯誤"); }
-                };
-                reader.readAsText(file);
-                e.target.value = ''; 
-            };
-
-            const addDay = () => { travelData.push({ id: Date.now(), dayLabel: `Day ${travelData.length+1}`, date: '', items: [] }); recalculateDates(); };
-            const confirmDeleteDay = (id) => { if(travelData.length>1 && confirm('刪除此天？')) { travelData.splice(travelData.findIndex(d=>d.id===id),1); travelData.forEach((d,i)=>d.dayLabel=`Day ${i+1}`); recalculateDates(); currentDayId.value=travelData[0].id; }};
-            const openEditExpense = (ex) => { modalMode.value='expense'; editingExpenseId.value=ex.id; Object.assign(expenseForm, ex); isModalOpen.value=true; };
+            document.getElementById('total-cost').innerText = `NT$ ${Math.floor(totalTWD).toLocaleString()}`;
             
-            const openFlightModal = () => { flightForm.outbound = { ...flights.outbound }; flightForm.inbound = { ...flights.inbound }; modalMode.value = 'flight'; isModalOpen.value = true; };
-            const saveFlightData = () => { Object.assign(flights.outbound, flightForm.outbound); Object.assign(flights.inbound, flightForm.inbound); closeModal(); };
-
-            const saveData = () => {
-                if(modalMode.value==='itinerary') {
-                    if(!form.title) return;
-                    const day = travelData.find(d=>d.id===currentDayId.value);
-                    const tData = form.transport.has?{...form.transport}:null;
-                    if(isEditing.value) {
-                        const item = day.items.find(i=>i.id===editingItemId.value);
-                        Object.assign(item, {...form, transport:tData});
-                        recalculateSchedule();
-                    } else { 
-                        // Clean input
-                        const n={id:Date.now(),...form,transport:tData,showMap:false}; 
-                        day.items.push(n); 
-                        if(n.location) updateItemWeather(n); 
-                        recalculateSchedule();
+            if(typeof Sortable !== 'undefined') {
+                if(mainList.sortable) mainList.sortable.destroy();
+                mainList.sortable = new Sortable(mainList, {
+                    handle: '.sortable-item', delay: 200, delayOnTouchOnly: true,
+                    onEnd: function() {
+                        const newOrder = Array.from(mainList.querySelectorAll('.sortable-item')).map(n => parseInt(n.getAttribute('data-id')));
+                        const map = new Map(trip.items.map(i => [i.id, i]));
+                        trip.items = newOrder.map(id => map.get(id));
+                        saveData();
                     }
-                } else if (modalMode.value==='expense') {
-                    if(!expenseForm.amount) return;
-                    if(isEditingExpense.value) Object.assign(expensesData.find(e=>e.id===editingExpenseId.value), expenseForm);
-                    else expensesData.push({id:Date.now(), ...expenseForm, dayId: expenseForm.dayId||currentDayId.value});
-                }
-                closeModal();
-            };
-            
-            const openAddModal = () => { 
-                editingItemId.value=null; editingExpenseId.value=null; 
-                Object.assign(form,{time: '', title:'',location:'',note:'',stayDuration:null, transport:{has:false}}); 
-                Object.assign(expenseForm,{title:'',amount:null,currency:'JPY',category:'餐飲',dayId:currentDayId.value}); 
-                modalMode.value='itinerary'; isModalOpen.value=true; 
-            };
-            const openEditModal = (item) => { modalMode.value='itinerary'; editingItemId.value=item.id; Object.assign(form, item); if(!form.transport) form.transport={has:false}; else form.transport.has=true; isModalOpen.value=true; };
-            const deleteItem = (id) => { if(confirm('刪除?')) { const d=travelData.find(d=>d.id===currentDayId.value); d.items=d.items.filter(i=>i.id!==id); recalculateSchedule(); }};
-            const deleteExpense = (id) => { if(confirm('刪除?')) expensesData.splice(expensesData.findIndex(e=>e.id===id),1); };
-            const resetData = () => { if(confirm('重置?')) { localStorage.removeItem(STORAGE_KEY); location.reload(); }};
-            const closeModal = () => isModalOpen.value=false;
-
-            const formatNumber=n=>n?n.toLocaleString():'0'; const calculateTWD=a=>Math.round((a||0)*exchangeRate.value); 
-            const getWeatherIcon=c=>{if(c===0)return'sunny';if(c<=3)return'partly_cloudy_day';if(c<=67)return'rainy';return'cloud';};
-            const getTransportIcon=t=>({train:'train',walk:'directions_walk',taxi:'local_taxi',bus:'directions_bus',plane:'flight'}[t]||'commute');
-            const getCategoryColor=c=>({'餐飲':'border-l-orange-400','交通':'border-l-blue-400','購物':'border-l-pink-400','住宿':'border-l-purple-400'}[c]||'border-l-gray-400');
-
-            watch([tripTitle, travelData, expensesData, tripStartDate, flights], () => localStorage.setItem(STORAGE_KEY, JSON.stringify({tripTitle:tripTitle.value, tripStartDate:tripStartDate.value, travelData, expensesData, flights})), {deep:true});
-            onMounted(async()=>{
-                const s = localStorage.getItem(STORAGE_KEY); if(s) { try{const p=JSON.parse(s); tripTitle.value=p.tripTitle||'Trip'; tripStartDate.value=p.tripStartDate||new Date().toISOString().split('T')[0]; travelData.splice(0,travelData.length,...p.travelData); expensesData.splice(0,expensesData.length,...p.expensesData); if(p.flights) Object.assign(flights, p.flights); dataLoaded.value=true;}catch(e){} }
-                recalculateDates();
-                try{const r=await(await fetch('https://api.exchangerate-api.com/v4/latest/JPY')).json();if(r.rates.TWD)exchangeRate.value=r.rates.TWD;}catch{}
-                try{const w=await(await fetch('https://api.open-meteo.com/v1/forecast?latitude=35.6895&longitude=139.6917&current_weather=true')).json();if(w.current_weather)globalWeather.value=w.current_weather;}catch{}
-                travelData.forEach(d=>d.items.forEach(i=>{if(i.location)updateItemWeather(i)}));
-            });
-
-            return { tripTitle, currentDayId, travelData, expensesData, exchangeRate, globalWeather, categories, dataLoaded, tripStartDate, isModalOpen, isExportModalOpen, modalMode, form, expenseForm, isEditing, isFirstItem, isEditingExpense, showExpenseList, currentDayData, totalCostTWD, expensesByDay, exportData, flights, flightForm, hasFlightInfo, openAddModal, openEditModal, openEditExpense, openFlightModal, closeModal, saveData, saveFlightData, deleteItem, deleteExpense, resetData, backupData, restoreData, performExport, getWeatherIcon, formatNumber, getTransportIcon, getCategoryColor, calculateTWD, formatDateShort, addDay, confirmDeleteDay, getWeekday, recalculateDates, onDragStartItem, onDropItem };
+                });
+            }
+            updateWeather();
         }
-    }).mount('#app');
-</script>
 
-<style>
-    @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-    @keyframes fade-in-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-    @keyframes slide-up { from { opacity: 0; transform: translateY(100%); } to { opacity: 1; transform: translateY(0); } }
-    @keyframes scale-in { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
-    .animate-fade-in { animation: fade-in 0.3s ease-out; }
-    .animate-fade-in-up { animation: fade-in-up 0.4s ease-out forwards; }
-    .animate-slide-up { animation: slide-up 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
-    .animate-scale-in { animation: scale-in 0.2s ease-out cubic-bezier(0.2, 0.8, 0.2, 1); }
-</style>
+        function openModal(id) { document.getElementById(id).style.display = 'flex'; }
+        function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+        function toggleTheme() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            document.getElementById('theme-icon').innerText = isDark ? 'light_mode' : 'dark_mode';
+            appData.settings.theme = isDark ? 'dark' : 'light';
+            saveData();
+        }
+        function toggleSidebar() { const s = document.querySelector('aside'); s.classList.toggle('hidden'); s.classList.toggle('absolute'); s.classList.toggle('h-full'); }
+        function manualRateUpdate() { saveData(); renderAll(); }
+        async function fetchExchangeRate() {
+            try {
+                const res = await fetch('https://api.exchangerate-api.com/v4/latest/JPY');
+                const data = await res.json();
+                if(data.rates.TWD) { document.getElementById('rate-input').value = Math.round(data.rates.TWD * 1000); saveData(); }
+            } catch(e){}
+        }
+        async function updateWeather() {
+            try {
+                const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=35.6895&longitude=139.6917&current_weather=true&timezone=Asia%2FTokyo`);
+                const data = await res.json();
+                document.getElementById('weather-temp').innerText = `${Math.round(data.current_weather.temperature)}°`;
+                document.getElementById('weather-desc').innerText = "東京";
+            } catch(e){}
+        }
+        function initMapSafe() { if(typeof L !== 'undefined') { const map = L.map('mini-map', { zoomControl: false, attributionControl: false }).setView([35.6895, 139.6917], 11); L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png').addTo(map); }}
+        function shareItinerary() {
+            const trip = getCurrentTrip();
+            let text = `✈️ ${trip.name}\n`;
+            let lastDate = '';
+            trip.items.forEach(i => {
+                if(i.date !== lastDate) { text += `\n📅 ${i.date}\n`; lastDate = i.date; }
+                const emoji = {food:'🍴',shopping:'🛍️',transport:'🚆',hotel:'🏨',flight:'✈️',other:'📍'}[i.category] || '📍';
+                text += `${i.time} ${emoji} ${i.title}`;
+                if(i.type==='flight') text += ` ➔ ${i.endTime}`;
+                if(i.cost > 0) text += ` (${i.currency} ${i.cost})`;
+                text += '\n';
+            });
+            text += `\n💰 預估總花費: NT$ ${document.getElementById('total-cost').innerText}`;
+            if(navigator.share) navigator.share({title: trip.name, text: text});
+            else navigator.clipboard.writeText(text).then(()=>alert('已複製'));
+        }
+    </script>
 </body>
 </html>
